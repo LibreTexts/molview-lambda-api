@@ -1,0 +1,151 @@
+{
+  "reference_diagram": {
+    "atoms": [
+      {
+        "symbol": "N",
+        "position": [
+          50,
+          26.98039215686274
+        ]
+      },
+      {
+        "symbol": "P",
+        "position": [
+          -50,
+          26.98039215686274
+        ]
+      },
+      {
+        "symbol": "O",
+        "position": [
+          0,
+          -51.908496732026144
+        ]
+      }
+    ],
+    "bonds": [
+      {
+        "atoms": [
+          0,
+          1
+        ],
+        "type": "single"
+      },
+      {
+        "atoms": [
+          1,
+          2
+        ],
+        "type": "single"
+      },
+      {
+        "atoms": [
+          0,
+          2
+        ],
+        "type": "single"
+      }
+    ],
+    "arrows": [
+      {
+        "type": "electron_single",
+        "start": {
+          "atom": 2
+        },
+        "end": {
+          "bond": 2
+        },
+        "path": {
+          "type": "quadratic",
+          "relative_control_point": [
+            0.5000000000000002,
+            2.569608348526568
+          ]
+        }
+      },
+      {
+        "type": "electron_single",
+        "start": {
+          "atom": 1
+        },
+        "end": {
+          "bond": 0
+        },
+        "path": {
+          "type": "quadratic",
+          "relative_control_point": [
+            0.5,
+            2.4
+          ]
+        }
+      }
+    ]
+  },
+  "student_diagram": {
+    "atoms": [
+      {
+        "symbol": "N",
+        "position": [
+          50,
+          26.98039215686274
+        ]
+      },
+      {
+        "symbol": "P",
+        "position": [
+          -50,
+          26.98039215686274
+        ]
+      },
+      {
+        "symbol": "O",
+        "position": [
+          0,
+          -51.908496732026144
+        ]
+      }
+    ],
+    "bonds": [
+      {
+        "atoms": [
+          0,
+          1
+        ],
+        "type": "single"
+      },
+      {
+        "atoms": [
+          1,
+          2
+        ],
+        "type": "single"
+      },
+      {
+        "atoms": [
+          0,
+          2
+        ],
+        "type": "single"
+      }
+    ],
+    "arrows": [
+      {
+        "type": "electron_single",
+        "start": {
+          "atom": 1
+        },
+        "end": {
+          "bond": 1
+        },
+        "path": {
+          "type": "quadratic",
+          "relative_control_point": [
+            0.4999999999999999,
+            2.569608348526568
+          ]
+        }
+      }
+    ]
+  },
+  "match_stereo": false
+}

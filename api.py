@@ -65,7 +65,8 @@ def attach_arrow_endpoint(g: nx.Graph, endpoint, anchor, bonds):
         g.edges[(i,j)]['attached_to_arrow'] = True
 
 
-def json_to_graph(diagram, add_arrows=False) -> nx.Graph:
+def json_to_graph(diagram, add_arrows=False, ignore=None) -> nx.Graph:
+    ignore = ignore or {}
     g = nx.Graph()
 
     for i, atom in enumerate(diagram['atoms']):
@@ -73,16 +74,19 @@ def json_to_graph(diagram, add_arrows=False) -> nx.Graph:
             'type': 'atom',
             'label': atom.get('label') or atom['symbol'],
             'position': vec2(atom['position']),
-            'formal_charge': atom.get('formal_charge', 0),
-            'lone_pairs': lone_pairs(atom),
-            'unpaired_electrons': unpaired_electrons(atom)
+            'formal_charge': 0 if ignore.get('formal_charge') else atom.get('formal_charge', 0),
+            'lone_pairs': 0 if ignore.get('lone_pairs') else lone_pairs(atom),
+            'unpaired_electrons': 0 if ignore.get('unpaired_electrons') else unpaired_electrons(atom)
         })
 
     for bond in diagram['bonds']:
         i, j = bond_edge(bond)
-        g.add_edge(i, j, type='bond', bond_type=bond['type'])
+        btype = bond['type']
+        if ignore.get('stereo') and btype in ('single_up', 'single_down'):
+            btype = 'single'
+        g.add_edge(i, j, type='bond', bond_type=btype)
 
-    if 'arrows' in diagram and add_arrows:
+    if 'arrows' in diagram and add_arrows and not ignore.get('arrows'):
         for i, arrow in enumerate(diagram['arrows']):
             start = f'arrow{i}start'
             end = f'arrow{i}end'
@@ -183,11 +187,12 @@ def match_edges(e1, e2):
 
 
 def graph_basic_hydrogens(g: nx.Graph) -> list:
-    # Select hdrogen atoms _where all other attributes are empty_.
+    # Select hydrogen atoms _where all other attributes are empty_.
     return [v for v, attr in g.nodes(data=True) if
             attr['type'] == 'atom' and
             attr['label'] == 'H' and
             attr['formal_charge'] == 0 and
+            attr['lone_pairs'] == 0 and
             attr['unpaired_electrons'] == 0]
 
 
@@ -202,6 +207,9 @@ def compare_component(g1: nx.Graph, g2: nx.Graph, match_stereo: bool) -> bool:
         # This can fail because of non-standard valences, like in ClF3, which is
         # not supported by RDKit. Therefore, in the case of an error, we default
         # to accepting the bare isomorphism.
+        #
+        # TODO: Explicitly enumerate fragments (components include multiple
+        # molecules connected by an arrow).
         try:
             smi1 = get_smiles(graph_to_mol(g1), match_stereo)
             smi2 = get_smiles(graph_to_mol(g2), match_stereo)
@@ -236,9 +244,23 @@ def validate(diagram) -> bool:
         return False
 
 
-def compare(diagram1, diagram2, match_stereo=True) -> bool:
-    g1 = json_to_graph(diagram1, True)
-    g2 = json_to_graph(diagram2, True)
+def compare(diagram1, diagram2, match_stereo=True, ignore=None) -> bool:
+    """Compare two MolView diagrams for chemical equality.
+
+    Supported keys in `ignore` (all default to False):
+    - `lone_pairs`: ignore atom lone pairs
+    - `unpaired_electrons`: ignore atom unpaired electrons (radicals)
+    - `formal_charge`: ignore atom formal charges
+    - `arrows`: ignore electron-pushing arrows
+    - `stereo`: ignore stereochemistry (equivalent to `match_stereo=False`)
+    """
+    ignore = dict(ignore) if ignore else {}
+    if match_stereo is False:
+        ignore['stereo'] = True
+    match_stereo = not ignore.get('stereo', False)
+
+    g1 = json_to_graph(diagram1, True, ignore)
+    g2 = json_to_graph(diagram2, True, ignore)
     cs1 = list(map(lambda c: g1.subgraph(c), nx.connected_components(g1)))
     cs2 = list(map(lambda c: g2.subgraph(c), nx.connected_components(g2)))
 
@@ -275,6 +297,32 @@ def check_authorization(provided_key: str) -> bool:
     return provided_key == allowed_key
 
 
+def handle(request_path, request_body):
+    match request_path:
+        case 'compare':
+            return {
+                'equal': compare(
+                    request_body['reference_diagram'],
+                    request_body['student_diagram'],
+                    request_body.get('match_stereo', True),
+                    request_body.get('ignore'))
+            }
+        case 'validate':
+            return {
+                'valid': validate(
+                    request_body['diagram'])
+            }
+        case 'evaluate':
+            return {
+                'result': evaluate(
+                    request_body['diagram'],
+                    request_body['evaluator'],
+                    request_body['params'])
+            }
+        case _:
+            return {'err': 'Invalid request'}
+
+
 def handler(event, context):
     try:
         load_dotenv()
@@ -302,29 +350,7 @@ def handler(event, context):
         request_path_raw: str = event.get('requestContext', {}).get('path', '')
         request_path = request_path_raw.replace('/api/v1/', '')
         request_body = json.loads(event['body'])
-
-        match request_path:
-            case 'compare':
-                response_body = {
-                    'equal': compare(
-                        request_body['reference_diagram'],
-                        request_body['student_diagram'],
-                        request_body['match_stereo'])
-                }
-            case 'validate':
-                response_body = {
-                    'valid': validate(
-                        request_body['diagram'])
-                }
-            case 'evaluate':
-                response_body = {
-                    'result': evaluate(
-                        request_body['diagram'],
-                        request_body['evaluator'],
-                        request_body['params'])
-                }
-            case _:
-                response_body = {'err': 'Invalid request'}
+        response_body = handle(request_path, request_body)
 
         return {
             'body': json.dumps(response_body),
