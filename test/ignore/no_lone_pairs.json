@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "atoms": [
+    {
+      "id": "a1",
+      "label": "C",
+      "position": [0, 0]
+    },
+    {
+      "id": "a2",
+      "label": "O",
+      "position": [100, 0]
+    }
+  ],
+  "bonds": [
+    {
+      "id": "b1",
+      "atoms": ["a1", "a2"],
+      "type": "single"
+    }
+  ],
+  "arrows": []
+}
